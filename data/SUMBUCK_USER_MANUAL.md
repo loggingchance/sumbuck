@@ -154,7 +154,7 @@ Use this when starting over on the same stem.
 
 ### 3.13 Scoring a Bucking Pattern
 
-After placing cuts, click **Score bucker**.
+After placing cuts, click **Score bucker**. The color-coded result shows solid green 😄 for on or near optimal, light green 🙂 for close, amber 🤔 for room to improve, or red 😬 for major value left; a neutral label appears if there is no positive optimal value. Edit the cuts and score again to improve the band before choosing **Compare optimal** to reveal the exact recovery, optimal dollars, and solution.
 
 The app then evaluates the user’s logs and displays the bucker value. It also shows summary boxes and a results table. The results include information such as:
 
@@ -171,7 +171,7 @@ The app then evaluates the user’s logs and displays the bucker value. It also 
 
 Scoring is useful when the user wants to evaluate the chosen bucking pattern without immediately seeing the optimal answer. Place at least one cut before scoring or comparing. Pieces too short or otherwise unmerchantable may remain as leftover pieces in the separated graphic and are not credited as merchantable logs.
 
-Scoring again or comparing the same stem run updates its existing scoreboard entry rather than counting a second stem. The **Bucking recovery** scoreboard shows overall recovery (total bucker value divided by total possible optimal value), the last ten attempts, the latest recovery and total dollars recovered. **Reset** clears the scoreboard for the current visit; it does not reset your market or cuts.
+Scoring again or comparing the same stem run updates its existing scoreboard entry rather than counting a second stem. The **Bucking recovery** scoreboard counts all scored stems but reports exact overall recovery, last-ten recovery and possible dollars only for stems you have compared; an un-compared stem shows its color band without the exact percentage or optimal dollars. The instructional model-cut discussion also remains hidden until you compare. **Reset** clears the scoreboard for the current visit; it does not reset your market or cuts.
 
 ### 3.14 Editing After Scoring
 
@@ -432,7 +432,7 @@ After completing several instruction logs, move to **Practice logs** and try to 
 1. In **Enter Specs and Prices**, select the built-in **Northern Hardwoods Market** and International 1/4 log rule. Choose hard maple, **Practice logs**, and practice stem 001 in **Buck**.
 2. Clear any existing cuts. Roll the stem and inspect all four faces.
 3. Press the quick-cut buttons **16'**, **16'**, then **12'**. Each adds six inches of trim; cut positions are 16.5, 33 and 45.5 feet from the butt.
-4. Click **Score bucker** or **Compare optimal**. Your pattern is worth **$199.58** and the optimal pattern **$349.63**. The recovery is 199.58 ÷ 349.63 × 100 = **57.1%**, with a difference of $150.05. Your scoreboard shows recovery and total value.
+4. Click **Score bucker** to see your **$199.58** value and red 😬 feedback; the optimal value and exact recovery stay hidden. Click **Compare optimal** to reveal the optimal pattern worth **$349.63**. The recovery is 199.58 ÷ 349.63 × 100 = **57.1%**, with a difference of $150.05. Your scoreboard shows recovery and total value.
 5. Compare the grades, lengths, diameters, deductions and net MBF in the results; choose **Edit cuts** to try another pattern.
 
 For grading practice, use this sequence:

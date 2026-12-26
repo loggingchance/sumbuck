@@ -1975,3 +1975,25 @@ th {
 .valueCoach .coachPoint p { line-height: 1.5; margin: 0 0 8px; }
 .valueCoach .coachNote { font-size: 12px; line-height: 1.4; color: var(--muted); margin: 8px 0 0; }
 .valueCoach-gap { border-left-color: #9a6a26; }
+
+/* Score feedback: accessible text and emoticon accompany every color; no exact
+   recovery or optimizer value in the Score-only badge or pending scoreboard. */
+.recoveryBadge { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 6px 10px; margin-top: 7px; border: 1px solid; border-radius: 7px; color: #26332a; font: 700 14px/1.35 system-ui, sans-serif; text-align: left; overflow-wrap: anywhere; }
+.recoveryBadge .recoveryEmoji { flex: 0 0 auto; font-size: 1em; line-height: 1.2; }
+.recoveryBadge .recoveryLabel { min-width: 0; font-weight: 700; }
+.recovery-solid-green { color: #fff; background: #205c37; border-color: #205c37; }
+.recovery-light-green { color: #173b23; background: #dcefd9; border-color: #86ae83; }
+.recovery-amber { color: #543700; background: #fff0bf; border-color: #c99721; }
+.recovery-red { color: #7f231d; background: #fce0dc; border-color: #d46d61; }
+.recovery-neutral { color: #414a43; background: #eef1eb; border-color: #b6bdb3; }
+.resultSummary .recoveryBadge, .scoreboardGrid .recoveryBadge { display: inline-flex; background: none; border: 1px solid; border-radius: 7px; padding: 6px 10px; margin-top: 7px; }
+.resultSummary .recovery-solid-green, .scoreboardGrid .recovery-solid-green { color: #fff; background: #205c37; border-color: #205c37; }
+.resultSummary .recovery-light-green, .scoreboardGrid .recovery-light-green { color: #173b23; background: #dcefd9; border-color: #86ae83; }
+.resultSummary .recovery-amber, .scoreboardGrid .recovery-amber { color: #543700; background: #fff0bf; border-color: #c99721; }
+.resultSummary .recovery-red, .scoreboardGrid .recovery-red { color: #7f231d; background: #fce0dc; border-color: #d46d61; }
+.resultSummary .recovery-neutral, .scoreboardGrid .recovery-neutral { color: #414a43; background: #eef1eb; border-color: #b6bdb3; }
+.scoreboardGrid .recoveryBadge span { display: inline; font-size: 14px; color: inherit; text-transform: none; }
+.scoreboardGrid .recoveryBadge .recoveryEmoji { font-size: 1em; }
+.scoreboardPrivacy, .comparisonRecovery { font-size: 13px; color: var(--muted); line-height: 1.4; margin: 5px 0 0; }
+.scoreboardGrid strong { overflow-wrap: anywhere; }
+@media (max-width: 780px) { .recoveryBadge { font-size: 14px; } .scoreboardGrid > div { margin-top: 6px; } }

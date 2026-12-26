@@ -6,6 +6,7 @@ import { PRACTICE_LOGS } from "@/data/practiceLogs";
 import { TRIM_FT, allDefects, calculateHeartwoodPercent, interpolateHeartwoodDiameter, makeSegments, overlaps, scoreSegment } from "@/lib/calculations";
 import { scoreAttempt } from "@/lib/feedback";
 import { buildValueCoach } from "@/lib/valueCoach";
+import { recoveryFeedback, recoveryPercent, formatRecoveryPercent, visibleBuckingScoreboard, type RecoveryFeedback } from "@/lib/recoveryFeedback";
 import { buckingRunKey, gradingExerciseKey, upsertLatest, nonnegativeNumber, optionalNonnegativeNumber, numericDraft, sanitizeGradeStandard, formatEligibilityNote, instructionObjective } from "@/lib/uiPolish";
 import { MARKET_MODE_STORAGE_KEY, NORTHERN_HARDWOODS_MARKET } from "@/lib/markets";
 import { LOG_LIBRARY_STORAGE_KEY, PRICE_STORAGE_KEY } from "@/lib/prices";
@@ -87,7 +88,7 @@ interface BuckingScore {
   species: Species;
   userValue: number;
   optimalValue: number;
-  recoveryPercent: number;
+  compared: boolean;
 }
 
 function applySpeciesProfile(log: PracticeLog, species: Species): PracticeLog {
@@ -490,7 +491,6 @@ export function TrainerApp() {
   function submitBuckingResult(mode: "bucker" | "compare") {
     if (cuts.length === 0) return;
     const optimalValue = attempt.optimized?.totalValue ?? 0;
-    const recoveryPercent = optimalValue > 0 ? (attempt.user.totalValue / optimalValue) * 100 : 0;
     const score = {
       id: buckingRunKey(buckingRun.current, logSet, selectedSpecies, log.id),
       stemTitle: log.title,
@@ -498,7 +498,7 @@ export function TrainerApp() {
       species: selectedSpecies,
       userValue: attempt.user.totalValue,
       optimalValue,
-      recoveryPercent
+      compared: mode === "compare"
     };
     setBuckingScores((current) => upsertLatest(current, score, item => item.id));
     setResultMode(mode);
@@ -764,7 +764,7 @@ export function TrainerApp() {
                           ))}
                         </div>
                       )}
-                      {log.instructionalNote && <p className="instructionNote">{log.instructionalNote}</p>}
+                      {showComparison && log.instructionalNote && <p className="instructionNote">{log.instructionalNote}</p>}
                     </>
                   ) : (
                     <p className="instructionNote">
@@ -1093,6 +1093,7 @@ export function TrainerApp() {
             <SegmentTable
               title="Bucker results"
               totalValue={attempt.user.totalValue}
+              recoveryBand={recoveryFeedback(attempt.user.totalValue, attempt.optimized?.totalValue ?? 0)}
               segments={attempt.user.segments}
               gradingBasis={sawlogGradingBasis}
               productLabels={productLabels}
@@ -1105,6 +1106,8 @@ export function TrainerApp() {
                 <div>
                   <p className="eyebrow">Bucker result</p>
                   <h2>${attempt.user.totalValue.toFixed(2)}</h2>
+                  <RecoveryBadge feedback={recoveryFeedback(attempt.user.totalValue, attempt.optimized?.totalValue ?? 0)} />
+                  <p className="comparisonRecovery">Recovery: {formatRecoveryPercent(recoveryPercent(attempt.user.totalValue, attempt.optimized?.totalValue ?? 0))}</p>
                 </div>
                 <div>
                   <p className="eyebrow">Optimal result</p>
@@ -1249,46 +1252,56 @@ function LogContextPills({ log, lengthLabel, ruleLabel }: { log: PracticeLog; le
   );
 }
 
+function RecoveryBadge({ feedback }: { feedback: RecoveryFeedback }) {
+  return (
+    <div className={`recoveryBadge recovery-${feedback.band}`} role="status">
+      {feedback.emoji && <span className="recoveryEmoji" aria-hidden="true">{feedback.emoji}</span>}
+      <span className="recoveryLabel">{feedback.label}</span>
+    </div>
+  );
+}
+
 function BuckingScoreboard({ scores, onReset }: { scores: BuckingScore[]; onReset: () => void }) {
   if (scores.length === 0) return null;
-  const totalUserValue = scores.reduce((total, score) => total + score.userValue, 0);
-  const totalOptimalValue = scores.reduce((total, score) => total + score.optimalValue, 0);
-  const overallRecovery = totalOptimalValue > 0 ? (totalUserValue / totalOptimalValue) * 100 : 0;
-  const lastTen = scores.slice(-10);
-  const lastTenUserValue = lastTen.reduce((total, score) => total + score.userValue, 0);
-  const lastTenOptimalValue = lastTen.reduce((total, score) => total + score.optimalValue, 0);
-  const lastTenRecovery = lastTenOptimalValue > 0 ? (lastTenUserValue / lastTenOptimalValue) * 100 : 0;
-  const latest = scores[scores.length - 1];
-
+  const visible=visibleBuckingScoreboard(scores);
+  const { overall, recent, latest }=visible;
+  const latestStem=scores[scores.length-1];
+  const hasPending=overall.count<visible.scoredCount;
   return (
     <section className="panel scoreboardPanel">
       <div className="panelHeader compact">
         <div>
           <p className="eyebrow">Scoreboard</p>
           <h2>Bucking recovery</h2>
+          {hasPending && <p className="scoreboardPrivacy">Exact recovery and possible value include compared stems only.</p>}
         </div>
         <button onClick={onReset}>Reset</button>
       </div>
       <div className="scoreboardGrid">
         <div>
-          <span>overall recovery</span>
-          <strong>{overallRecovery.toFixed(1)}%</strong>
-          <p>{scores.length} scored {scores.length === 1 ? "stem" : "stems"}</p>
+          <span>overall recovery{hasPending ? " (compared only)" : ""}</span>
+          <strong>{overall.count ? formatRecoveryPercent(overall.recovery) : "Not revealed"}</strong>
+          <p>{visible.scoredCount} scored {visible.scoredCount === 1 ? "stem" : "stems"}</p>
+          {hasPending && <p>{overall.count} compared</p>}
         </div>
         <div>
-          <span>last 10</span>
-          <strong>{lastTenRecovery.toFixed(1)}%</strong>
-          <p>{lastTen.length} recent {lastTen.length === 1 ? "stem" : "stems"}</p>
+          <span>last 10{hasPending ? " (compared only)" : ""}</span>
+          <strong>{recent.count ? formatRecoveryPercent(recent.recovery) : "Not revealed"}</strong>
+          <p>{visible.recentCount} recent {visible.recentCount === 1 ? "stem" : "stems"}</p>
+          {hasPending && <p>{recent.count} compared</p>}
         </div>
         <div>
           <span>latest</span>
-          <strong>{latest.recoveryPercent.toFixed(1)}%</strong>
-          <p>{latest.species} | {LOG_SET_LABELS[latest.logSet]} stem</p>
+          {latest && latest.compared && <strong>{formatRecoveryPercent(latest.recovery)}</strong>}
+          {latest && <RecoveryBadge feedback={latest.band} />}
+          <p>{latestStem.species} | {LOG_SET_LABELS[latestStem.logSet]} stem</p>
         </div>
         <div>
-          <span>total value recovered</span>
-          <strong>${totalUserValue.toFixed(2)}</strong>
-          <p>of ${totalOptimalValue.toFixed(2)} possible</p>
+          <span>total value recovered{hasPending ? " (compared only)" : ""}</span>
+          {overall.count ? <>
+            <strong>${overall.userValue.toFixed(2)}</strong>
+            <p>of ${overall.optimalValue.toFixed(2)} possible</p>
+          </> : <strong>Not revealed</strong>}
         </div>
       </div>
     </section>
@@ -2498,12 +2511,14 @@ function cookieStyleFor(species: Species): CSSProperties {
 function SegmentTable({
   title,
   totalValue,
+  recoveryBand,
   segments,
   gradingBasis,
   productLabels
 }: {
   title: string;
   totalValue: number;
+  recoveryBand: RecoveryFeedback;
   segments: ReturnType<typeof scoreAttempt>["user"]["segments"];
   gradingBasis: SawlogGradingBasis;
   productLabels: ProductLabels;
@@ -2518,6 +2533,7 @@ function SegmentTable({
             <h2>${totalValue.toFixed(2)}</h2>
             {species && <span>{species}</span>}
           </div>
+          <RecoveryBadge feedback={recoveryBand} />
         </div>
       </div>
       <p className="diameterNote">Measured diameter is shown to one decimal; scaling uses the whole inch rounded down.</p>

@@ -1,3 +1,4 @@
+import { formatRecoveryPercent } from "./recoveryFeedback";
 import { calculateClearFaceCount, calculateSweepScaleDeductionPercent, isProductEligible } from "./calculations";
 import { PRODUCT_LABELS, type CutSolution, type GradeStandards, type ProductClass, type SegmentScore } from "./types";
 
@@ -210,7 +211,7 @@ export function buildValueCoach(user: CutSolution, optimized: CutSolution | unde
   }
   return {
     kind, gap, recovery,
-    summary:`${kind === "near" ? "Strong bucking — only " : ""}${money(gap)} of stem value remained in the optimizer’s comparison${recovery === null ? "" : ` (${recovery.toFixed(1)}% recovery)`}.`,
+    summary:`${kind === "near" ? "Strong bucking — only " : ""}${money(gap)} of stem value remained in the optimizer’s comparison${recovery === null ? "" : ` (${formatRecoveryPercent(recovery)} recovery)`}.`,
     points
   };
 }

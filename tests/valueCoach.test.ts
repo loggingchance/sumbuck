@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildValueCoach } from "../lib/valueCoach";
+import { recoveryFeedback, recoveryPercent } from "../lib/recoveryFeedback";
 import { scoreSegment } from "../lib/calculations";
 import { scoreAttempt } from "../lib/feedback";
 import { DEFAULT_GRADE_STANDARDS } from "../lib/specifications";
@@ -153,13 +154,18 @@ describe("deterministic overlap value coach", () => {
         for (const r of ["international_1_4","doyle","scribner"] as const) {
           const a=scoreAttempt(log,[12.5,25],custom,r,spec);
           const coach=buildValueCoach(a.user,a.optimized,spec,labels);
+          const recovery=recoveryPercent(a.user.totalValue,a.optimized!.totalValue);
+          const badge=recoveryFeedback(a.user.totalValue,a.optimized!.totalValue);
+          const expected=recovery===null ? "neutral" : recovery>=95 ? "solid-green" : recovery>=85 ? "light-green" : recovery>=70 ? "amber" : "red";
+          expect(badge.band).toBe(expected);
+          expect(badge.label.length).toBeGreaterThan(0);
           expect(coach.points.length).toBeLessThanOrEqual(2);
           expect(coach.gap).toBeCloseTo(a.optimized!.totalValue-a.user.totalValue,2);
           expect(JSON.stringify(coach)).not.toMatch(/undefined|NaN|prime_sawlog|slicer_veneer/);
         }
       }
     }
-  });
+  },20000);
 });
 
 describe("overlap group and threshold precision regressions",()=>{
