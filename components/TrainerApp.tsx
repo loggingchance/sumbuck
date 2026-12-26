@@ -5,6 +5,7 @@ import { INSTRUCTION_LOGS } from "@/data/instructionLogs";
 import { PRACTICE_LOGS } from "@/data/practiceLogs";
 import { TRIM_FT, allDefects, calculateHeartwoodPercent, interpolateHeartwoodDiameter, makeSegments, overlaps, scoreSegment } from "@/lib/calculations";
 import { scoreAttempt } from "@/lib/feedback";
+import { buildValueCoach } from "@/lib/valueCoach";
 import { MARKET_MODE_STORAGE_KEY, NORTHERN_HARDWOODS_MARKET } from "@/lib/markets";
 import { LOG_LIBRARY_STORAGE_KEY, PRICE_STORAGE_KEY } from "@/lib/prices";
 import { GRADE_STANDARD_STORAGE_KEY } from "@/lib/specifications";
@@ -1116,6 +1117,7 @@ export function TrainerApp() {
                 </div>
               </section>
 
+              <ValueCoachCard coach={buildValueCoach(attempt.user, attempt.optimized, standards, productLabels)} />
               <SegmentComparisonTables
                 buckerSegments={attempt.user.segments}
                 optimalSegments={attempt.optimized?.segments ?? []}
@@ -2587,6 +2589,23 @@ function SegmentTable({
   );
 }
 
+function ValueCoachCard({ coach }: { coach: ReturnType<typeof buildValueCoach> }) {
+  return (
+    <section className={`panel valueCoach valueCoach-${coach.kind}`} aria-labelledby="value-coach-title">
+      <p className="eyebrow">Bucking coach</p>
+      <h2 id="value-coach-title">Why You Lost Money</h2>
+      <p className="coachSummary">{coach.summary}</p>
+      {coach.points.map((point, index) => (
+        <div className="coachPoint" key={`${point.cause}-${index}`}>
+          <strong>{index === 1 ? "Also inspect: " : ""}{point.heading}</strong>
+          <p>{point.message}</p>
+        </div>
+      ))}
+      {coach.points.length > 0 && <p className="coachNote">The stem-wide gap is exact for this comparison. Overlapping log values are whole-log values, not separate additive losses.</p>}
+    </section>
+  );
+}
+
 function SegmentComparisonTables({
   buckerSegments,
   optimalSegments,
@@ -2664,8 +2683,9 @@ function optimalPatternSummary(userSegments: SegmentScore[], optimalSegments: Se
   const userValue = userSegments.reduce((total, segment) => total + segment.value, 0);
   const optimalValue = optimalSegments.reduce((total, segment) => total + segment.value, 0);
   const difference = optimalValue - userValue;
-  if (difference <= 0.005) {
-    return "Your pattern matches the highest-value pattern SumBuck found under the current specs, prices, defects, sweep, trim, and log rule.";
+  if (difference < -0.01) return "Your pattern exceeds the value of the optimizer’s comparison under the current settings.";
+  if (Math.abs(difference) <= 0.01) {
+    return "Your pattern matches the highest-value pattern SumBuck found under the current specs, prices, defects, sweep, trim, and log rule within one cent.";
   }
 
   const userPattern = summarizePattern(userSegments, productLabels);

@@ -191,6 +191,8 @@ The comparison view shows:
 - comparison tables for the user and optimal logs
 - feedback notes explaining where value may have been lost
 
+The **Why You Lost Money** coaching card above the comparison tables gives a brief, deterministic explanation using the actual scored logs, active prices, and grade requirements. It identifies an overlapping log or paying footage to inspect first; compare the whole-log values, cut lengths, defects, sweep, diameter, and net MBF. Only the stem-wide dollar gap is exact as a difference; overlapping log values are not separate additive losses. Optimal and near-optimal patterns receive positive feedback, and the card does not invent a loss if the market produces no paying value.
+
 The optimal result is the best result found by the app under the current settings. It depends on the selected species, prices, grade standards, trim rules, defects, sweep deductions, and selected log rule.
 
 The optimal result should be treated as a training target. It is not a field rule that must always be followed without judgment. Real-world bucking may also consider mill instructions, handling limits, visible and hidden defects, risk, order requirements, and buyer preferences.

@@ -1,7 +1,7 @@
 import { scoreSolution } from "./calculations";
 import { optimizeCuts } from "./optimizer";
 import { DEFAULT_GRADE_STANDARDS } from "./specifications";
-import { PRODUCT_LABELS, type FeedbackItem, type GradeStandards, type LogRule, type PracticeLog, type PriceTable, type ScoredAttempt, type SegmentScore } from "./types";
+import { type FeedbackItem, type GradeStandards, type LogRule, type PracticeLog, type PriceTable, type ScoredAttempt } from "./types";
 
 const LOG_RULE_LABELS: Record<LogRule, string> = {
   international_1_4: "International 1/4",
@@ -31,13 +31,15 @@ export function scoreAttempt(
       title: "Value below maximum",
       message: `The optimizer found a legal bucking pattern worth about $${difference.toFixed(2)} more than your cuts. Compare the log lengths, grades, defects, sweep, diameter, and leftover sections to see where value was lost.`
     });
-    const biggestMiss = biggestMissFeedback(user.segments, optimized.segments);
-    if (biggestMiss) feedback.push(biggestMiss);
   } else {
     feedback.push({
       tone: "positive",
-      title: "Maximum payout reached",
-      message: "Your cuts match the best payout the optimizer found using the current species, specifications, prices, trim rules, and log rule."
+      title: difference > 0.01 ? "Near maximum payout" : difference < -0.01 ? "Comparison exceeded" : "Maximum comparison payout reached",
+      message: difference > 0.01
+        ? `Your pattern is within $${difference.toFixed(2)} of the best comparison found under the current settings.`
+        : difference < -0.01
+          ? "Your pattern is worth more than the optimizer’s comparison under the current settings."
+          : "Your cuts match the best payout the optimizer found within one cent using the current settings."
     });
   }
 
@@ -86,39 +88,4 @@ export function scoreAttempt(
     differenceFromModel: difference,
     feedback
   };
-}
-
-function biggestMissFeedback(userSegments: SegmentScore[], optimalSegments: SegmentScore[]): FeedbackItem | null {
-  let best:
-    | {
-        gap: number;
-        user: SegmentScore;
-        optimal: SegmentScore;
-      }
-    | null = null;
-
-  for (const userSegment of userSegments) {
-    const matchingOptimal = optimalSegments
-      .map((optimalSegment) => ({
-        segment: optimalSegment,
-        overlap: overlapLength(userSegment.startFt, userSegment.endFt, optimalSegment.startFt, optimalSegment.endFt)
-      }))
-      .sort((left, right) => right.overlap - left.overlap)[0];
-    if (!matchingOptimal || matchingOptimal.overlap <= 0) continue;
-    const gap = matchingOptimal.segment.value - userSegment.value;
-    if (gap > (best?.gap ?? 0)) best = { gap, user: userSegment, optimal: matchingOptimal.segment };
-  }
-
-  if (!best || best.gap <= DOLLAR_TIE_TOLERANCE) return null;
-  const userLabel = PRODUCT_LABELS[best.user.product];
-  const optimalLabel = PRODUCT_LABELS[best.optimal.product];
-  return {
-    tone: "info",
-    title: "Biggest value difference",
-    message: `The largest local difference is around your ${best.user.nominalLengthFt} ft ${userLabel} worth $${best.user.value.toFixed(2)}. The overlapping optimal log is a ${best.optimal.nominalLengthFt} ft ${optimalLabel} worth $${best.optimal.value.toFixed(2)}.`
-  };
-}
-
-function overlapLength(aStart: number, aEnd: number, bStart: number, bEnd: number) {
-  return Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
 }
