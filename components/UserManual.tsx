@@ -19,7 +19,7 @@ interface ManualSearchSection {
   body: string;
 }
 
-const manualBlocks = parseManual(SUMBUCK_USER_MANUAL);
+const manualBlocks = parseManual(SUMBUCK_USER_MANUAL).filter((block) => block.type !== "heading" || block.level !== 1);
 const manualToc = manualBlocks
   .filter((block): block is Extract<ManualBlock, { type: "heading" }> => block.type === "heading" && block.level === 2)
   .map<ManualTocItem>((block) => ({ id: block.id, text: block.text }));

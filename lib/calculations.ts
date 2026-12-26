@@ -273,7 +273,7 @@ export function isProductEligible(
     return simplifiedSawlogEligibility(segment, product, standards);
   }
 
-  return { eligible: true, reason: "Meets prototype diameter, length, and defect requirements." };
+  return { eligible: true, reason: "Meets diameter, length, and defect requirements." };
 }
 
 function simplifiedSawlogEligibility(

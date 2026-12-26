@@ -4,11 +4,12 @@
 
 SumBuck is a hardwood log bucking and grading training app. It lets a user practice deciding where to buck a tree-length stem into logs, see how the resulting logs grade under the selected market rules, and compare the user’s bucking decision with the highest-value bucking pattern found by the app’s optimizer.
 
-The app has three main work areas:
+The app has four tabs:
 
 1. **Buck** — practice bucking full stems into logs.
 2. **Grade** — practice grading individual pre-cut logs.
 3. **Enter Specs and Prices** — review or change prices, grade names, grading standards, log rule, and custom market settings.
+4. **User Manual** — read, search, and print this guide.
 
 SumBuck is intended as a training tool. It helps users learn to see a stem in terms of log length, small-end diameter, sweep, heartwood, visible defects, face quality, grade thresholds, and market value.
 
@@ -16,11 +17,21 @@ SumBuck is intended as a training tool. It helps users learn to see a stem in te
 
 When the app opens, the screen is divided into two main areas.
 
-The left side is the control panel. It contains the three tabs: **Buck**, **Grade**, and **Enter Specs and Prices**. The selected tab determines what controls are shown.
+On desktop the control panel is on the right. On narrow screens it sits above the stem. It contains four tabs: **Buck**, **Grade**, **Enter Specs and Prices**, and **User Manual**. The selected tab determines what controls are shown.
 
 The main part of the screen displays either a full stem for bucking practice, a single log for grading practice, or the results of a bucking decision.
 
-At the top of the app, SumBuck displays the app name, the tagline, and a link to Lumbermen OS.
+At the top of the app, SumBuck displays the app name, the tagline, the **About** button, and a link to Lumbermen OS.
+
+### 2.1 Opening Screen and About
+
+The opening landing screen offers direct entry to practice, instruction, grading or the manual. Choose **Do not show this again** before entering to skip the screen on later visits in the same browser. Press Escape to close it.
+
+The **About** window explains the training purpose, limitations, aggregate usage counts and privacy controls. Close it to return to the same exercise.
+
+### 2.2 Phone Controls
+
+On phones, swipe the enlarged stem view sideways to inspect its full length, or tap **Fit whole stem** to see the entire stem at once. **Enlarge stem** returns to the larger view. Results appear as cards with product and value at the top.
 
 ## 3. Bucking Practice
 
@@ -67,7 +78,7 @@ The **Log set** selector has two choices:
 
 Practice logs are the larger set of generated training stems. They are useful for repetition and skill-building.
 
-Instruction logs are a smaller set of teaching stems. When an instruction log is selected, the left panel shows an **Instruction points** section. This section explains the main lesson of the stem and may include tags such as veneer, sweep, defect placement, trim, diameter thresholds, or market comparison.
+Instruction logs are a smaller set of teaching stems. The control panel shows an **Instruction points** section, but the teaching point stays hidden while you buck. It appears after you score or compare the stem and may include tags such as veneer, sweep, defect placement, trim, diameter thresholds, or market comparison.
 
 Instruction logs should generally be used first when learning. Practice logs are better for repeated independent practice.
 
@@ -75,7 +86,7 @@ Instruction logs should generally be used first when learning. Practice logs are
 
 The **Practice stem** or **Instruction stem** selector chooses the specific stem. The **Next** button advances to the next stem in the current log set.
 
-When a new stem is selected, existing cuts are cleared and the exercise starts fresh.
+When a new stem is selected, existing cuts are cleared and the exercise starts fresh. Use **Change** to open the selectors and **Hide** to collapse them without changing your work.
 
 ### 3.6 Reading the Stem Display
 
@@ -89,13 +100,13 @@ The stem display shows the selected stem as a log graphic. It includes:
 - length marks along the stem
 - cut lines when cuts have been placed
 
-The stem is shown as a training model, not as a photograph. Defects are simplified visual marks intended to help the user practice bucking and grading decisions.
+Hover or point along the stem to read the live diameter, heartwood, opening and cut lengths. A placed cut also shows a round cut-end cookie with diameter and heart size (including hollow center where present). The stem is shown as a training model, not as a photograph. Defects are simplified visual marks intended to help the user practice bucking and grading decisions.
 
 ### 3.7 Rolling the Stem
 
 The stem has four faces: **face 1**, **face 2**, **face 3**, and **face 4**.
 
-Use **Roll left**, **Roll right**, the roll slider, or the face buttons to inspect different faces. The label near the roll controls shows which face is currently up.
+Use **Roll left**, **Roll right**, the roll slider, the face buttons, or the mouse wheel over the stem to inspect different faces. The label near the roll controls shows which face is currently up.
 
 Rolling the stem is important because a defect may appear on one face and not another. The value of a log often depends on whether defects fall on the faces that control grade.
 
@@ -109,7 +120,7 @@ Use the magnifier when defect placement is close to a proposed cut, when a defec
 
 To place a cut manually, click on the stem at the desired position. A cut line appears at that point.
 
-A cut divides the stem into segments. Each segment is later evaluated as a potential log. Cuts can be moved by dragging the cut handle, unless the result has already been submitted.
+A cut divides the stem into segments. Each segment is later evaluated as a potential log. Drag a cut handle to move a cut; click a cut without dragging to remove it. If you already scored, select **Edit cuts** first. With the keyboard, focus the stem and use left/right arrows to move the inspection point in half-foot steps, Enter to place a cut, and up/down arrows to roll. Tab to a cut handle; left/right moves the cut, while Delete, Backspace or Enter removes it.
 
 Use manual cuts when a defect location or diameter threshold requires a precise cut that is not simply the next standard length.
 
@@ -158,7 +169,9 @@ The app then evaluates the user’s logs and displays the bucker value. It also 
 - value
 - grading notes
 
-Scoring is useful when the user wants to evaluate the chosen bucking pattern without immediately seeing the optimal answer.
+Scoring is useful when the user wants to evaluate the chosen bucking pattern without immediately seeing the optimal answer. Place at least one cut before scoring or comparing. Pieces too short or otherwise unmerchantable may remain as leftover pieces in the separated graphic and are not credited as merchantable logs.
+
+The **Bucking recovery** scoreboard shows overall recovery (total bucker value divided by total possible optimal value), the last ten attempts, the latest recovery and total dollars recovered. **Reset** clears the scoreboard for the current visit; it does not reset your market or cuts.
 
 ### 3.14 Editing After Scoring
 
@@ -234,7 +247,7 @@ The grade choices are shown as buttons. The default grade names are:
 - #3 sawlog
 - scrag
 
-Click the grade that best fits the log, then click **Submit grade**.
+Click the grade that best fits the log, then click **Submit grade**. A veneer choice marked **not priced** has a $0 price in the active market (for example, default soft maple or hickory). Such veneer does not contribute paid veneer value.
 
 After submission, the app shows whether the answer is correct and gives an explanation. The explanation identifies the correct grade and summarizes the controlling measurements. It also shows notes about eligibility for the grade.
 
@@ -290,7 +303,7 @@ The **Log rule** selector controls the board-foot calculation used for value est
 - Doyle
 - Scribner
 
-Changing the log rule changes calculated volume and value. It may also change which bucking pattern produces the best value.
+Changing the log rule changes calculated volume and value. Changing the rule or the sawlog grading method from the Northern Hardwoods Market switches to Custom Market; the interface reports that switch. The selected log rule, custom prices and market settings persist in the same browser after reload. It may also change which bucking pattern produces the best value.
 
 ### 5.5 Editing Prices
 
@@ -335,7 +348,7 @@ The main fields are:
 - **clear portion** — required share of the grading face that must be clear.
 - **max heart %** — maximum heartwood percent allowed, if any.
 - **max sweep** — maximum sweep allowed, if any.
-- **ignore defects 2\" or less fully inside 6\" trim** — allows small trim-zone defects to be ignored for sawlog grading when applicable.
+- **ignore defects 2" or less fully inside 6" trim** — allows small trim-zone defects to be ignored for sawlog grading when applicable.
 - **notes** — text notes describing the grade rule.
 
 If a field is left blank where the app allows blanks, it generally means that no limit is being applied for that field.
@@ -356,7 +369,7 @@ The app also has a one-inch sawlog trim allowance in some calculations. This may
 
 ### 6.2 Small-End Diameter
 
-Small-end diameter is measured at the top end of each log segment. Many grades have minimum small-end diameter requirements. As the stem tapers, an upper log may lose eligibility for a higher grade even if its faces are otherwise good.
+Small-end diameter is measured at the top end of each log segment. Measured diameter is displayed to one decimal place. For board-foot scale, SumBuck rounds diameter down to the whole inch (for example 16.9 inches scales at 16 inches). Many grades have minimum small-end diameter requirements. As the stem tapers, an upper log may lose eligibility for a higher grade even if its faces are otherwise good.
 
 ### 6.3 Heartwood
 
@@ -369,6 +382,8 @@ High heart percentage may block a grade if the selected standard has a maximum h
 Sweep is reported in inches. If a grade has a maximum sweep limit, too much sweep can downgrade the log.
 
 Sweep can make a long high-grade-looking log less valuable than two shorter logs or a lower-grade product.
+
+The **Deduct** column is the percentage removed from gross board-foot scale. Sweep deductions are 0% through 1 inch, 5% over 1 through 2 inches, 10% over 2 through 3, 15% over 3 through 4, and 20% above 4 inches. Hollow-center deductions begin when the hollow diameter is at least 28% of the small-end diameter; the deduction is the squared diameter ratio expressed as a percentage, rounded and capped at 35%. Such deductions are added to sweep deductions, with the combined deduction capped at 70%. Net MBF is the deducted scale in thousands of board feet; dollar value uses net MBF, not gross MBF.
 
 ### 6.5 Defects
 
@@ -399,7 +414,7 @@ A new user should start with this sequence:
 
 1. Open the **Buck** tab.
 2. Select **Instruction logs**.
-3. Read the instruction point before cutting.
+3. Read the on-screen prompt, but the teaching point stays hidden until scoring or comparing.
 4. Roll the stem and inspect all faces.
 5. Place a bucking pattern.
 6. Click **Score bucker**.
@@ -409,6 +424,14 @@ A new user should start with this sequence:
 10. Click **Next** and repeat.
 
 After completing several instruction logs, move to **Practice logs** and try to make decisions before comparing with the optimizer.
+
+### 7.1 Worked Example: Hard Maple Practice Stem 001
+
+1. In **Enter Specs and Prices**, select the built-in **Northern Hardwoods Market** and International 1/4 log rule. Choose hard maple, **Practice logs**, and practice stem 001 in **Buck**.
+2. Clear any existing cuts. Roll the stem and inspect all four faces.
+3. Press the quick-cut buttons **16'**, **16'**, then **12'**. Each adds six inches of trim; cut positions are 16.5, 33 and 45.5 feet from the butt.
+4. Click **Score bucker** or **Compare optimal**. Your pattern is worth **$199.58** and the optimal pattern **$349.63**. The recovery is 199.58 ÷ 349.63 × 100 = **57.1%**, with a difference of $150.05. Your scoreboard shows recovery and total value.
+5. Compare the grades, lengths, diameters, deductions and net MBF in the results; choose **Edit cuts** to try another pattern.
 
 For grading practice, use this sequence:
 
@@ -470,7 +493,19 @@ Check the selected species, market, log rule, prices, grade standards, trim rule
 
 ### 9.5 A Quick Cut Button Is Disabled
 
-A quick cut button may be disabled if there is not enough remaining stem length to make that nominal log length with trim.
+A quick cut button may be disabled if there is not enough remaining stem length to make that nominal log length with trim. Score and Compare are disabled until you place a cut.
+
+### 9.6 Market Switched to Custom
+
+Changing the log rule or sawlog grading method automatically switches to Custom Market. Use Northern Hardwoods defaults to restore the original market.
+
+### 9.7 Veneer Is Not Priced
+
+A veneer choice marked not priced has a $0 price for the active species and market. Check **Enter Specs and Prices** before comparing outcomes.
+
+### 9.8 What Survives Reload?
+
+The selected log rule, market mode, edited specifications, prices, labels and saved custom market persist in local browser storage. Current cuts and the scoreboards start fresh after a reload. They are not synchronized to another browser or device.
 
 ## 10. Glossary
 

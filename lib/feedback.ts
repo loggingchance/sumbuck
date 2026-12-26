@@ -55,7 +55,7 @@ export function scoreAttempt(
       tone: "warning",
       title: "Veneer-only mark over-weighted",
       message:
-        "One of your lower-value sawlog segments contains a veneer-only defect. That mark blocks veneer, but the prototype sawlog grade does not count it against clear faces."
+        "One of your lower-value sawlog segments contains a veneer-only defect. That mark blocks veneer, but the active sawlog grading method does not count it against clear faces."
     });
   }
 

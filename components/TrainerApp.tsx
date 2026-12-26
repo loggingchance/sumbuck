@@ -53,6 +53,7 @@ type CustomGradeLabels = Record<Species, Partial<ProductLabels>>;
 const MARKET_NAME = NORTHERN_HARDWOODS_MARKET.name;
 const CUSTOM_GRADE_LABEL_STORAGE_KEY = "sumbuck-custom-grade-labels-v1";
 const SAVED_CUSTOM_MARKET_STORAGE_KEY = "sumbuck-saved-custom-species-market-v1";
+const LOG_RULE_STORAGE_KEY = "sumbuck-log-rule-v1";
 const INTRO_STORAGE_KEY = "sumbuck-seen-intro-v2";
 
 interface GradingExercise {
@@ -141,7 +142,8 @@ export function TrainerApp() {
   const [introOpen, setIntroOpen] = useState(false);
   const [dontShowIntro, setDontShowIntro] = useState(false);
   const [buckingScores, setBuckingScores] = useState<BuckingScore[]>([]);
-  const loadedFromStorage = useRef(false);
+  const [loadedFromStorage, setLoadedFromStorage] = useState(false);
+  const [marketSwitchNotice, setMarketSwitchNotice] = useState("");
 
   useEffect(() => {
     const usage = browserUsage();
@@ -156,6 +158,8 @@ export function TrainerApp() {
     const storedMarketMode = window.localStorage.getItem(MARKET_MODE_STORAGE_KEY);
     const storedCustomGradeLabels = window.localStorage.getItem(CUSTOM_GRADE_LABEL_STORAGE_KEY);
     const storedSavedCustomMarket = window.localStorage.getItem(SAVED_CUSTOM_MARKET_STORAGE_KEY);
+    const storedLogRule = window.localStorage.getItem(LOG_RULE_STORAGE_KEY);
+    if (storedLogRule === "international_1_4" || storedLogRule === "doyle" || storedLogRule === "scribner") setLogRule(storedLogRule);
     if (storedMarketMode === "custom" || storedMarketMode === "northern") setMarketMode(storedMarketMode);
     if (storedPrices) setPricesBySpecies(mergePricesBySpecies(JSON.parse(storedPrices)));
     if (storedLogs) setLogs(JSON.parse(storedLogs));
@@ -168,7 +172,7 @@ export function TrainerApp() {
         setCustomMarketName(saved.name);
       }
     }
-    loadedFromStorage.current = true;
+    setLoadedFromStorage(true);
   }, []);
 
   useEffect(() => {
@@ -176,33 +180,51 @@ export function TrainerApp() {
   }, []);
 
   useEffect(() => {
-    if (!loadedFromStorage.current) return;
+    if (!loadedFromStorage) return;
     window.localStorage.setItem(PRICE_STORAGE_KEY, JSON.stringify(pricesBySpecies));
-  }, [pricesBySpecies]);
+  }, [pricesBySpecies, loadedFromStorage]);
 
   useEffect(() => {
-    if (!loadedFromStorage.current) return;
+    if (!loadedFromStorage) return;
     window.localStorage.setItem(GRADE_STANDARD_STORAGE_KEY, JSON.stringify(standardsBySpecies));
-  }, [standardsBySpecies]);
+  }, [standardsBySpecies, loadedFromStorage]);
 
   useEffect(() => {
-    if (!loadedFromStorage.current) return;
+    if (!loadedFromStorage) return;
     window.localStorage.setItem(MARKET_MODE_STORAGE_KEY, marketMode);
-  }, [marketMode]);
+  }, [marketMode, loadedFromStorage]);
 
   useEffect(() => {
-    if (!loadedFromStorage.current) return;
+    if (!loadedFromStorage) return;
     window.localStorage.setItem(CUSTOM_GRADE_LABEL_STORAGE_KEY, JSON.stringify(customGradeLabels));
-  }, [customGradeLabels]);
+  }, [customGradeLabels, loadedFromStorage]);
 
   useEffect(() => {
-    if (!loadedFromStorage.current) return;
+    if (!loadedFromStorage) return;
     if (savedCustomMarket) {
       window.localStorage.setItem(SAVED_CUSTOM_MARKET_STORAGE_KEY, JSON.stringify(savedCustomMarket));
     } else {
       window.localStorage.removeItem(SAVED_CUSTOM_MARKET_STORAGE_KEY);
     }
-  }, [savedCustomMarket]);
+  }, [savedCustomMarket, loadedFromStorage]);
+
+  useEffect(() => {
+    if (loadedFromStorage) window.localStorage.setItem(LOG_RULE_STORAGE_KEY, logRule);
+  }, [logRule, loadedFromStorage]);
+  useEffect(() => {
+    if (!introOpen && !aboutOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (aboutOpen) setAboutOpen(false);
+        else {
+          if (dontShowIntro) window.localStorage.setItem(INTRO_STORAGE_KEY, "1");
+          setIntroOpen(false);
+        }
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [introOpen, aboutOpen, dontShowIntro]);
 
   const activeLogs = logSet === "instruction" ? INSTRUCTION_LOGS : logs;
   const baseLog = activeLogs.find((item) => item.id === selectedLogId) ?? activeLogs[0];
@@ -253,7 +275,7 @@ export function TrainerApp() {
     setMarketMode("custom");
     setPricesBySpecies((current) => ({
       ...current,
-      [selectedSpecies]: { ...current[selectedSpecies], [key]: Number(value) || 0 }
+      [selectedSpecies]: { ...current[selectedSpecies], [key]: nonnegativePrice(value) }
     }));
   }
 
@@ -297,6 +319,7 @@ export function TrainerApp() {
   }
 
   function updateSawlogGradingBasis(value: SawlogGradingBasis) {
+    if (marketMode === "northern") setMarketSwitchNotice("Changing the grading method switched to Custom Market.");
     setMarketMode("custom");
     setStandardsBySpecies((current) => ({
       ...current,
@@ -309,6 +332,7 @@ export function TrainerApp() {
   }
 
   function useNorthernMarket() {
+    setMarketSwitchNotice("");
     setMarketMode("northern");
     setStandardsBySpecies(cloneSpeciesStandards(NORTHERN_HARDWOODS_MARKET.standardsBySpecies));
     setPricesBySpecies(clonePricesBySpecies(NORTHERN_HARDWOODS_MARKET.pricesBySpecies));
@@ -320,6 +344,7 @@ export function TrainerApp() {
   }
 
   function updateLogRule(value: LogRule) {
+    if (marketMode === "northern") setMarketSwitchNotice("Changing the log rule switched to Custom Market.");
     setMarketMode("custom");
     setLogRule(value);
   }
@@ -461,6 +486,7 @@ export function TrainerApp() {
   }
 
   function submitBuckingResult(mode: "bucker" | "compare") {
+    if (cuts.length === 0) return;
     const optimalValue = attempt.optimized?.totalValue ?? 0;
     const recoveryPercent = optimalValue > 0 ? (attempt.user.totalValue / optimalValue) * 100 : 0;
     setBuckingScores((current) => [
@@ -800,7 +826,8 @@ export function TrainerApp() {
             <div className="sidePanelBody">
               <div className="marketNotice">
                 <strong>Market setup</strong>
-                <span>{marketMode === "northern" ? MARKET_NAME : `custom market for ${selectedSpecies}`}</span>
+                <span>{marketMode === "northern" ? MARKET_NAME : `Custom Market for ${selectedSpecies}`}</span>
+                {marketSwitchNotice && <p role="status" className="marketSwitchNotice">{marketSwitchNotice}</p>}
                 <div className="marketModeButtons">
                   <button className={marketMode === "northern" ? "active" : ""} onClick={useNorthernMarket}>
                     {MARKET_NAME}
@@ -882,6 +909,7 @@ export function TrainerApp() {
               answers={gradingAnswers}
               gradingBasis={sawlogGradingBasis}
               productLabels={productLabels}
+              prices={prices}
               onSelectGrade={(grade) => {
                 setGradingSelection(grade);
                 browserUsage()?.track("grading_used");
@@ -901,7 +929,7 @@ export function TrainerApp() {
                   <p className="eyebrow">{logSet === "instruction" ? "Instruction stem" : "Bucking practice"}</p>
                 </div>
                 <div className="logMetaRow">
-                  <h2 className="stemTitle">{log.title}</h2>
+                  <h2 className="stemTitle">{logSet === "instruction" ? `instruction stem ${String(activeLogs.findIndex((item) => item.id === baseLog.id) + 1).padStart(3, "0")}` : log.title}</h2>
                   <LogContextPills log={log} ruleLabel={`${LOG_RULE_LABELS[logRule]} rule`} />
                   <button className="primary nextLogButton" onClick={nextLog}>Next</button>
                 </div>
@@ -1049,13 +1077,14 @@ export function TrainerApp() {
                 Clear cuts
               </button>
               {submitted && <button onClick={() => setResultMode(null)}>Edit cuts</button>}
-              <button className="primary" onClick={() => submitBuckingResult("bucker")}>
+              <button className="primary" disabled={cuts.length === 0} onClick={() => submitBuckingResult("bucker")}>
                 Score bucker
               </button>
-              <button className="primary" onClick={() => submitBuckingResult("compare")}>
+              <button className="primary" disabled={cuts.length === 0} onClick={() => submitBuckingResult("compare")}>
                 Compare optimal
               </button>
             </div>
+            {cuts.length === 0 && <p className="scorePrompt">Place at least one cut before scoring or comparing.</p>}
           </div>
 
           <BuckingScoreboard scores={buckingScores} onReset={() => setBuckingScores([])} />
@@ -1146,6 +1175,7 @@ function PriceEditor({
             step="25"
             value={prices[product]}
             onChange={(event) => onChange(product, event.target.value)}
+            onBlur={(event) => { if (!Number.isFinite(Number(event.target.value)) || Number(event.target.value) < 0) onChange(product, "0"); }}
           />
         </label>
       ))}
@@ -1265,6 +1295,7 @@ function GradingTrainer({
   answers,
   gradingBasis,
   productLabels,
+  prices,
   onSelectGrade,
   onSubmit,
   onNext,
@@ -1283,6 +1314,7 @@ function GradingTrainer({
   answers: GradingAnswer[];
   gradingBasis: SawlogGradingBasis;
   productLabels: ProductLabels;
+  prices: PriceTable;
   onSelectGrade: (grade: ProductClass) => void;
   onSubmit: () => void;
   onNext: () => void;
@@ -1346,7 +1378,7 @@ function GradingTrainer({
 
       <section className="panel gradingPanel">
         <div className="gradingStats">
-          <div><span>diameter</span><strong>{Math.round(exercise.segment.smallEndDiameterIn)}"</strong></div>
+          <div><span>diameter</span><strong>{exercise.segment.smallEndDiameterIn.toFixed(1)}"</strong></div>
           <div><span>length</span><strong>{exercise.segment.nominalLengthFt} ft</strong></div>
           <div><span>heart</span><strong>{exercise.segment.heartwoodPercent.toFixed(0)}%</strong></div>
           <div><span>sweep</span><strong>{exercise.segment.sweepIn.toFixed(1)}"</strong></div>
@@ -1358,7 +1390,7 @@ function GradingTrainer({
         <div className="gradeChoices">
           {PRODUCT_CLASSES.map((product) => (
             <button key={product} className={selectedGrade === product ? "active" : ""} onClick={() => onSelectGrade(product)}>
-              {productLabels[product]}
+              {productLabels[product]}{product.endsWith("_veneer") && prices[product] === 0 ? " — not priced" : ""}
             </button>
           ))}
         </div>
@@ -1373,7 +1405,7 @@ function GradingTrainer({
             <p>{gradingExplanation(exercise.segment, selectedGrade || null, productLabels)}</p>
             <ul>
               {exercise.segment.eligibilityNotes.slice(0, 5).map((note) => (
-                <li key={note}>{note}</li>
+                <li key={note}>{formatEligibilityNote(note, productLabels)}</li>
               ))}
             </ul>
           </article>
@@ -1730,19 +1762,31 @@ function LogGraphic({
   onRoll: (nextRollTurns: number) => void;
 }) {
   const width = 920;
-  const height = 520;
+  const [compactGraphic, setCompactGraphic] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 780px)");
+    const update = () => setCompactGraphic(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const height = compactGraphic ? 430 : 520;
   const orderedFaces = rolledFaces(rollTurns);
   const visibleFaces: Face[] = [activeFace];
   const shape = log.shapeProfile ?? fallbackShape(log);
   const bark = barkStyleFor(log.species);
   const [hoverPosition, setHoverPosition] = useState<number | null>(null);
+  const [fitStem, setFitStem] = useState(false);
+  const drag = useRef<{ pointerId: number; cutId: string; startX: number; startY: number; moved: boolean } | null>(null);
+  const suppressPointerClick = useRef(false);
+  const keyboardPosition = hoverPosition ?? log.totalLengthFt / 2;
   const [selectedSegmentId, setSelectedSegmentId] = useState<string | null>(null);
   const cutPositionsForDisplay = cuts.map((cut) => cut.positionFt).sort((a, b) => a - b);
   const pieceBoundaries = [0, ...cutPositionsForDisplay, log.totalLengthFt];
   const pieceGap = separated ? 36 : 0;
   const availableWidth = width - 64 - Math.max(0, pieceBoundaries.length - 2) * pieceGap;
   const fullLengthScale = availableWidth / log.totalLengthFt;
-  const radiusScale = preserveLengthScale ? 1.72 : 1;
+  const radiusScale = preserveLengthScale ? 1.72 : compactGraphic ? 1.6 : 1;
   const proportionalLengthPx = ((log.totalLengthFt * 12) / Math.max(1, diameterAt(log, 0))) * radiusAt(log, 0, radiusScale) * 2;
   const displayLengthPx = preserveLengthScale ? clamp(proportionalLengthPx * 3, 520, availableWidth) : availableWidth;
   const lengthScale = displayLengthPx / log.totalLengthFt;
@@ -1770,8 +1814,8 @@ function LogGraphic({
   }
 
   function positionFor(clientX: number, svg: SVGSVGElement) {
-    const rect = svg.getBoundingClientRect();
-    const viewX = ((clientX - rect.left) / rect.width) * width;
+    const matrix = svg.getScreenCTM();
+    const viewX = matrix ? (clientX - matrix.e) / matrix.a : ((clientX - svg.getBoundingClientRect().left) / svg.getBoundingClientRect().width) * width;
     return clamp(((viewX - leftPad) / lengthScale), 0.5, log.totalLengthFt - 0.5);
   }
 
@@ -1780,9 +1824,30 @@ function LogGraphic({
   }
 
   return (
+    <div className="stemGraphicWrapper">
+      <div className="stemMobileControls">
+        <span>{fitStem ? "Whole stem view" : "Swipe sideways to inspect the full stem"}</span>
+        <button onClick={() => setFitStem((fit) => !fit)}>{fitStem ? "Enlarge stem" : "Fit whole stem"}</button>
+      </div>
+      <div className={`stemGraphicScroll ${fitStem ? "fitStem" : ""}`}>
     <svg
       className="logGraphic singleStem"
+      tabIndex={0}
+      role="group"
+      aria-label={readOnly ? "Stem view. Up and down arrows roll the stem; left and right arrows inspect its length." : "Stem editor. Left and right arrows move inspection point; Enter places a cut. Up and down arrows roll the stem. Tab to a cut to move or remove it."}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          setHoverPosition(clamp(keyboardPosition + (event.key === "ArrowRight" ? 0.5 : -0.5), 0.5, log.totalLengthFt - 0.5));
+        } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+          event.preventDefault(); onRoll(rollTurns + (event.key === "ArrowDown" ? 1 : -1));
+        } else if (!readOnly && event.key === "Enter") {
+          event.preventDefault(); onAddCut(keyboardPosition);
+        }
+      }}
       viewBox={`0 0 ${width} ${height}`}
+      onPointerDownCapture={() => { suppressPointerClick.current = false; }}
       onPointerMove={(event) => setHoverPosition(positionFor(event.clientX, event.currentTarget))}
       onPointerLeave={() => setHoverPosition(null)}
       onWheel={(event) => {
@@ -1791,7 +1856,7 @@ function LogGraphic({
         onRoll(rollTurns + (event.deltaY > 0 || event.deltaX > 0 ? 1 : -1));
       }}
       onClick={(event) => {
-        if (readOnly) return;
+        if (readOnly || suppressPointerClick.current) { suppressPointerClick.current = false; return; }
         const target = event.target as Element;
         if (target.closest("[data-cut-handle]")) return;
         onAddCut(positionFor(event.clientX, event.currentTarget));
@@ -1973,7 +2038,7 @@ function LogGraphic({
       </defs>
 
       {visibleFaces.map((face, index) => {
-        const y = 255;
+        const y = compactGraphic ? 207 : 255;
         const facePosition = orderedFaces.indexOf(face);
         const rollAngle = rollTurns * (Math.PI / 2);
         const rollView = rollProjection(rollAngle);
@@ -2101,8 +2166,8 @@ function LogGraphic({
               })}
             {alwaysShowSegmentBoxes && totalValue !== undefined && (
               <g className="optimalValueBanner">
-                <rect x={width / 2 - 120} y="336" width="240" height="44" rx="8" />
-                <text x={width / 2} y="364" textAnchor="middle">
+                <rect x={width / 2 - 120} y={compactGraphic ? 280 : 336} width="240" height="44" rx="8" />
+                <text x={width / 2} y={compactGraphic ? 308 : 364} textAnchor="middle">
                   {totalValueLabel} ${totalValue.toFixed(2)}
                 </text>
               </g>
@@ -2212,11 +2277,42 @@ function LogGraphic({
                 key={`${face}-${cut.id}`}
                 className={`cutLine ${separated ? "hiddenCutLine" : ""}`}
                 data-cut-handle="true"
-                onClick={(event) => {
+                tabIndex={readOnly ? undefined : 0}
+                role={readOnly ? undefined : "button"}
+                aria-label={readOnly ? undefined : `Cut at ${cut.positionFt.toFixed(2)} feet. Left and right arrows move; Delete, Backspace or Enter removes.`}
+                onClick={(event) => event.stopPropagation()}
+                onKeyDown={(event) => {
                   if (readOnly) return;
-                  event.stopPropagation();
-                  onRemoveCut(cut.id);
+                  if (["ArrowLeft", "ArrowRight", "Delete", "Backspace", "Enter", " "].includes(event.key)) {
+                    event.preventDefault(); event.stopPropagation();
+                    if (event.key === "ArrowLeft" || event.key === "ArrowRight") onMoveCut(cut.id, cut.positionFt + (event.key === "ArrowRight" ? 0.5 : -0.5));
+                    else onRemoveCut(cut.id);
+                  }
                 }}
+                onPointerDown={(event) => {
+                  if (readOnly || event.button !== 0) return;
+                  event.stopPropagation();
+                  drag.current = { pointerId: event.pointerId, cutId: cut.id, startX: event.clientX, startY: event.clientY, moved: false };
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                }}
+                onPointerMove={(event) => {
+                  const active = drag.current;
+                  if (readOnly || !active || active.pointerId !== event.pointerId || active.cutId !== cut.id) return;
+                  if (Math.hypot(event.clientX - active.startX, event.clientY - active.startY) > 4) active.moved = true;
+                  if (active.moved) onMoveCut(cut.id, positionFor(event.clientX, event.currentTarget.ownerSVGElement!));
+                }}
+                onPointerUp={(event) => {
+                  const active = drag.current;
+                  if (!active || active.pointerId !== event.pointerId || active.cutId !== cut.id) return;
+                  event.stopPropagation();
+                  drag.current = null;
+                  suppressPointerClick.current = true;
+                  const moved = active.moved || Math.hypot(event.clientX - active.startX, event.clientY - active.startY) > 4;
+                  if (moved) onMoveCut(cut.id, positionFor(event.clientX, event.currentTarget.ownerSVGElement!));
+                  else onRemoveCut(cut.id);
+                }}
+                onPointerCancel={() => { drag.current = null; }}
+                onLostPointerCapture={() => { drag.current = null; }}
               >
                 <CutCookie
                   log={log}
@@ -2240,16 +2336,11 @@ function LogGraphic({
                 />
                 <rect
                   data-cut-handle="true"
-                  x={xFor(cut.positionFt) - 7}
+                  x={xFor(cut.positionFt) - (compactGraphic ? 27 : 7)}
                   y={centerYAt(log, shape, cut.positionFt, y, faceShift) - radiusAt(log, cut.positionFt, radiusScale) - 10}
-                  width="14"
+                  width={compactGraphic ? 54 : 14}
                   height={radiusAt(log, cut.positionFt, radiusScale) * 2 + 20}
                   fill="transparent"
-                  onPointerMove={(event) => {
-                    if (!readOnly && event.buttons === 1) {
-                      onMoveCut(cut.id, positionFor(event.clientX, event.currentTarget.ownerSVGElement!));
-                    }
-                  }}
                 />
               </g>
             ))}
@@ -2280,6 +2371,9 @@ function LogGraphic({
         </g>
       ))}
     </svg>
+      </div>
+      <p className="srOnly" aria-live="polite">{hoverPosition === null ? "" : `Position ${hoverPosition.toFixed(1)} feet, diameter ${diameterAt(log, hoverPosition).toFixed(1)} inches, heart ${calculateHeartwoodPercent(log, hoverPosition).toFixed(0)} percent.`}</p>
+    </div>
   );
 }
 
@@ -2452,11 +2546,12 @@ function SegmentTable({
           </div>
         </div>
       </div>
-      <table>
+      <p className="diameterNote">Measured diameter is shown to one decimal; scaling uses the whole inch rounded down.</p>
+      <table className="logResultsTable">
         <thead>
           <tr>
             <th>Log length</th>
-            <th>Diameter</th>
+            <th>Diam. (in)</th>
             <th>Heart</th>
             <th>Sweep</th>
             <th>{gradingBasis === "clear_cuttings" ? "Clear cuttings" : "Clear faces"}</th>
@@ -2472,18 +2567,18 @@ function SegmentTable({
         <tbody>
           {segments.map((segment) => (
             <tr key={segment.id}>
-              <td>{segment.nominalLengthFt} ft</td>
-              <td>{Math.round(segment.smallEndDiameterIn)}"</td>
-              <td>{segment.heartwoodPercent.toFixed(0)}%</td>
-              <td>{segment.sweepIn.toFixed(1)}"</td>
-              <td>{gradingBasis === "clear_cuttings" ? segment.clearCuttingSummary : `${segment.clearFaceCount}/4`}</td>
-              <td>{productLabels[segment.product]}</td>
-              <td>{(segment.grossVolumeBoardFeet / 1000).toFixed(3)}</td>
-              <td>{segment.scaleDeductionPercent}%</td>
-              <td>{segment.volumeMbf.toFixed(3)}</td>
-              <td>${segment.pricePerMbf}</td>
-              <td>${segment.value.toFixed(2)}</td>
-              <td>{[segment.trimAllowanceInches ? "1 in sawlog trim allowance" : "", segment.defects.map((defect) => defect.type.replaceAll("_", " ")).join(", ")].filter(Boolean).join(", ") || "clear"}</td>
+              <td data-label="Log length">{segment.nominalLengthFt} ft</td>
+              <td data-label="Diameter">{segment.smallEndDiameterIn.toFixed(1)}"</td>
+              <td data-label="Heart">{segment.heartwoodPercent.toFixed(0)}%</td>
+              <td data-label="Sweep">{segment.sweepIn.toFixed(1)}"</td>
+              <td data-label="Clear faces / cuttings">{gradingBasis === "clear_cuttings" ? segment.clearCuttingSummary : `${segment.clearFaceCount}/4`}</td>
+              <td data-label="Product">{productLabels[segment.product]}</td>
+              <td data-label="Gross MBF">{(segment.grossVolumeBoardFeet / 1000).toFixed(3)}</td>
+              <td data-label="Deduct">{segment.scaleDeductionPercent}%</td>
+              <td data-label="MBF">{segment.volumeMbf.toFixed(3)}</td>
+              <td data-label="$/MBF">${segment.pricePerMbf}</td>
+              <td data-label="Value">${segment.value.toFixed(2)}</td>
+              <td data-label="Notes">{[segment.trimAllowanceInches ? "1 in sawlog trim allowance" : "", segment.defects.map((defect) => defect.type.replaceAll("_", " ")).join(", ")].filter(Boolean).join(", ") || "clear"}</td>
             </tr>
           ))}
         </tbody>
@@ -2533,7 +2628,8 @@ function CompactSegmentTable({
   return (
     <div className="compactResultTable">
       <h3>{title}</h3>
-      <table>
+      <p className="diameterNote">Measured diameter is shown to one decimal; scaling uses the whole inch rounded down.</p>
+      <table className="logResultsTable">
         <thead>
           <tr>
             <th>Log</th>
@@ -2548,13 +2644,13 @@ function CompactSegmentTable({
         <tbody>
           {segments.map((segment, index) => (
             <tr key={segment.id}>
-              <td>{index + 1}</td>
-              <td>{segment.nominalLengthFt}</td>
-              <td>{Math.round(segment.smallEndDiameterIn)}"</td>
-              <td>{gradingBasis === "clear_cuttings" ? segment.clearCuttingSummary : `${segment.clearFaceCount}/4`}</td>
-              <td>{productLabels[segment.product]}</td>
-              <td>{segment.volumeMbf.toFixed(3)}</td>
-              <td>${segment.value.toFixed(2)}</td>
+              <td data-label="Log">{index + 1}</td>
+              <td data-label="Length">{segment.nominalLengthFt}</td>
+              <td data-label="Diameter">{segment.smallEndDiameterIn.toFixed(1)}"</td>
+              <td data-label="Clear faces / cuttings">{gradingBasis === "clear_cuttings" ? segment.clearCuttingSummary : `${segment.clearFaceCount}/4`}</td>
+              <td data-label="Product">{productLabels[segment.product]}</td>
+              <td data-label="MBF">{segment.volumeMbf.toFixed(3)}</td>
+              <td data-label="Value">${segment.value.toFixed(2)}</td>
             </tr>
           ))}
         </tbody>
@@ -2587,7 +2683,7 @@ function summarizePattern(segments: SegmentScore[], productLabels: ProductLabels
   const productMix = Object.entries(products)
     .map(([label, count]) => `${count} ${label}`)
     .join(", ");
-  return `${segments.length} logs (${lengths}) producing ${productMix}`;
+  return segments.length ? `${segments.length} ${segments.length === 1 ? "log" : "logs"} (${lengths}) producing ${productMix}` : "no merchantable logs";
 }
 
 function graphicSegmentsFor(log: PracticeLog, cutPositionsFt: number[], scoredSegments: SegmentScore[]): GraphicSegment[] {
@@ -2685,7 +2781,7 @@ function gradingLogFromSource(source: PracticeLog, species: Species, index: numb
 function gradingExplanation(segment: SegmentScore, selected: ProductClass | null, productLabels: ProductLabels) {
   const picked = selected ? productLabels[selected] : "no grade";
   const correct = productLabels[segment.product];
-  const details = `${segment.nominalLengthFt} ft, ${Math.round(segment.smallEndDiameterIn)} in diameter, ${segment.sweepIn.toFixed(1)} in sweep, ${segment.heartwoodPercent.toFixed(0)}% heart, and ${segment.clearFaceCount}/4 clear faces.`;
+  const details = `${segment.nominalLengthFt} ft, ${segment.smallEndDiameterIn.toFixed(1)} in diameter, ${segment.sweepIn.toFixed(1)} in sweep, ${segment.heartwoodPercent.toFixed(0)}% heart, and ${segment.clearFaceCount}/4 clear faces.`;
   if (selected === segment.product) return `This log is ${correct}. It meets that grade with ${details}`;
   return `You selected ${picked}, but this log grades as ${correct}. The controlling measurements are ${details}`;
 }
@@ -2858,10 +2954,21 @@ function mergeSavedCustomMarket(parsed: unknown): SavedCustomMarket | null {
   };
 }
 
+function nonnegativePrice(value: unknown): number {
+  const price = Number(value);
+  return Number.isFinite(price) ? Math.max(0, price) : 0;
+}
+
+function formatEligibilityNote(note: string, labels: ProductLabels) {
+  return note.replace(/^([a-z_]+):/, (match, key: string) =>
+    PRODUCT_CLASSES.includes(key as ProductClass) ? `${labels[key as ProductClass]}:` : match
+  );
+}
+
 function mergePriceTable(parsed: Partial<PriceTable>, species: Species): PriceTable {
   const defaults = NORTHERN_HARDWOODS_MARKET.pricesBySpecies[species];
   return PRODUCT_CLASSES.reduce((next, product) => {
-    next[product] = Number(parsed[product] ?? defaults[product]) || 0;
+    next[product] = nonnegativePrice(parsed[product] ?? defaults[product]);
     return next;
   }, {} as PriceTable);
 }
