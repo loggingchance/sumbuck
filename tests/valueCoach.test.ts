@@ -161,3 +161,44 @@ describe("deterministic overlap value coach", () => {
     }
   });
 });
+
+describe("overlap group and threshold precision regressions",()=>{
+  it("groups two shorter optimal logs against one longer user log, with exact higher combined value and no misleading individual dollar comparison",()=>{
+    const u={...graded("u",0,16),value:181.90};
+    const o1={...graded("o1",0,8),value:110.50};
+    const o2={...graded("o2",8.5,8),value:91.60};
+    const c=diagnostic([u],[o1,o2]);
+    expect(c.points[0].comparison).toEqual({userValue:181.9,optimalValue:202.1,userCount:1,optimalCount:2});
+    expect(c.points[0].message).toContain("$181.90");expect(c.points[0].message).toContain("$202.10");
+    expect(c.points[0].message).not.toContain("$110.50");
+  });
+  it("does not choose a group where combined optimizer values are lower",()=>{
+    const u={...graded("u",0,16),value:150},o1={...graded("o1",0,8),value:50},o2={...graded("o2",8.5,8),value:50};
+    const u2={...graded("u2",30,12),value:10},o3={...graded("o3",30,12),value:200};
+    const c=diagnostic([u,u2],[o1,o2,o3]);
+    expect(c.points).toHaveLength(1);
+    expect(c.points[0].comparison).toEqual({userValue:10,optimalValue:200,userCount:1,optimalCount:1});
+  });
+  it("uses two decimals when a diameter just below threshold would otherwise read equal",()=>{
+    const spec=structuredClone(standards);spec.prime_sawlog.minSmallEndDiameterIn=13;
+    const u=graded("u",0,16,{smallEndDiameterIn:12.97},spec),o=graded("o",0,12,{smallEndDiameterIn:13.00},spec);
+    const c=diagnostic([u],[o],spec);
+    expect(c.points[0].cause).toBe("diameter");
+    expect(c.points[0].message).toContain('12.97" small end is below the 13.00"');
+    expect(c.points[0].message).toContain('optimizer’s is 13.00"');
+  });
+  it("never shows a lower/equal optimal combined comparison for the reported stems and additional live-engine cut patterns",()=>{
+    const cases=[{source:PRACTICE_LOGS[26],species:"white ash",rule:"scribner"},{source:INSTRUCTION_LOGS[5],species:"hickory",rule:"international_1_4"}] as const;
+    for(const item of cases)for(const cuts of [[14.5,29,43.5],[12.5,25,37.5],[16.5,33,45.5],[10.5,19,27.5]]) {
+      const log={...item.source,species:item.species};
+      const market=NORTHERN_HARDWOODS_MARKET;
+      const spec=market.standardsBySpecies[item.species];
+      const a=scoreAttempt(log,cuts.filter(c=>c<log.totalLengthFt),market.pricesBySpecies[item.species],item.rule,spec);
+      const coach=buildValueCoach(a.user,a.optimized,spec);
+      for(const point of coach.points) {
+        expect(point.comparison).toBeDefined();
+        expect(point.comparison!.optimalValue).toBeGreaterThan(point.comparison!.userValue);
+      }
+    }
+  });
+});

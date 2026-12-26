@@ -171,7 +171,7 @@ The app then evaluates the user’s logs and displays the bucker value. It also 
 
 Scoring is useful when the user wants to evaluate the chosen bucking pattern without immediately seeing the optimal answer. Place at least one cut before scoring or comparing. Pieces too short or otherwise unmerchantable may remain as leftover pieces in the separated graphic and are not credited as merchantable logs.
 
-The **Bucking recovery** scoreboard shows overall recovery (total bucker value divided by total possible optimal value), the last ten attempts, the latest recovery and total dollars recovered. **Reset** clears the scoreboard for the current visit; it does not reset your market or cuts.
+Scoring again or comparing the same stem run updates its existing scoreboard entry rather than counting a second stem. The **Bucking recovery** scoreboard shows overall recovery (total bucker value divided by total possible optimal value), the last ten attempts, the latest recovery and total dollars recovered. **Reset** clears the scoreboard for the current visit; it does not reset your market or cuts.
 
 ### 3.14 Editing After Scoring
 
@@ -191,7 +191,7 @@ The comparison view shows:
 - comparison tables for the user and optimal logs
 - feedback notes explaining where value may have been lost
 
-The **Why You Lost Money** coaching card above the comparison tables gives a brief, deterministic explanation using the actual scored logs, active prices, and grade requirements. It identifies an overlapping log or paying footage to inspect first; compare the whole-log values, cut lengths, defects, sweep, diameter, and net MBF. Only the stem-wide dollar gap is exact as a difference; overlapping log values are not separate additive losses. Optimal and near-optimal patterns receive positive feedback, and the card does not invent a loss if the market produces no paying value.
+The **Why You Lost Money** coaching card above the comparison tables gives a brief, deterministic explanation using the actual scored logs, active prices, and grade requirements. It identifies an overlapping log or paying footage to inspect first; compare the whole-log values, cut lengths, defects, sweep, diameter, and net MBF. The coach groups whole overlapping logs on both sides so it only highlights zones where the optimizer’s combined value is higher; unequal individual logs are not compared as separate dollar losses. A zone can have a different footprint on each side, so use the whole-stem gap as the exact overall difference. Optimal and near-optimal patterns receive positive feedback, and the card does not invent a loss if the market produces no paying value.
 
 The optimal result is the best result found by the app under the current settings. It depends on the selected species, prices, grade standards, trim rules, defects, sweep deductions, and selected log rule.
 

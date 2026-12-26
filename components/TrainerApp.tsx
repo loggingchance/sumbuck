@@ -6,6 +6,7 @@ import { PRACTICE_LOGS } from "@/data/practiceLogs";
 import { TRIM_FT, allDefects, calculateHeartwoodPercent, interpolateHeartwoodDiameter, makeSegments, overlaps, scoreSegment } from "@/lib/calculations";
 import { scoreAttempt } from "@/lib/feedback";
 import { buildValueCoach } from "@/lib/valueCoach";
+import { buckingRunKey, gradingExerciseKey, upsertLatest, nonnegativeNumber, optionalNonnegativeNumber, numericDraft, sanitizeGradeStandard, formatEligibilityNote, instructionObjective } from "@/lib/uiPolish";
 import { MARKET_MODE_STORAGE_KEY, NORTHERN_HARDWOODS_MARKET } from "@/lib/markets";
 import { LOG_LIBRARY_STORAGE_KEY, PRICE_STORAGE_KEY } from "@/lib/prices";
 import { GRADE_STANDARD_STORAGE_KEY } from "@/lib/specifications";
@@ -143,6 +144,7 @@ export function TrainerApp() {
   const [introOpen, setIntroOpen] = useState(false);
   const [dontShowIntro, setDontShowIntro] = useState(false);
   const [buckingScores, setBuckingScores] = useState<BuckingScore[]>([]);
+  const buckingRun = useRef(0);
   const [loadedFromStorage, setLoadedFromStorage] = useState(false);
   const [marketSwitchNotice, setMarketSwitchNotice] = useState("");
 
@@ -276,7 +278,7 @@ export function TrainerApp() {
     setMarketMode("custom");
     setPricesBySpecies((current) => ({
       ...current,
-      [selectedSpecies]: { ...current[selectedSpecies], [key]: nonnegativePrice(value) }
+      [selectedSpecies]: { ...current[selectedSpecies], [key]: nonnegativeNumber(value) }
     }));
   }
 
@@ -288,13 +290,13 @@ export function TrainerApp() {
       if (field === "allowedNominalLengthsFt") {
         next.allowedNominalLengthsFt = parseLengths(value);
       } else if (field === "maxHeartwoodPercent") {
-        next.maxHeartwoodPercent = value.trim() === "" ? null : Number(value) || 0;
+        next.maxHeartwoodPercent = optionalNonnegativeNumber(value);
       } else if (field === "maxSweepIn") {
-        next.maxSweepIn = value.trim() === "" ? null : Number(value) || 0;
+        next.maxSweepIn = optionalNonnegativeNumber(value);
       } else if (field === "sawlogGradingBasis") {
         next.sawlogGradingBasis = value === "clear_cuttings" ? "clear_cuttings" : "clear_faces";
       } else if (field === "maxClearCuttings") {
-        next.maxClearCuttings = value.trim() === "" ? null : Number(value) || 0;
+        next.maxClearCuttings = optionalNonnegativeNumber(value);
       } else if (field === "minClearCuttingProportion") {
         next.minClearCuttingProportion = parseProportion(value);
       } else if (field === "allowSmallTrimDefects") {
@@ -302,7 +304,7 @@ export function TrainerApp() {
       } else if (field === "notes") {
         next.notes = value;
       } else if (field === "minSmallEndDiameterIn" || field === "minClearFaces" || field === "minClearCuttingLengthFt") {
-        next[field] = Number(value) || 0;
+        next[field] = nonnegativeNumber(value);
       }
       return { ...current, [selectedSpecies]: { ...speciesStandards, [product]: next } };
     });
@@ -432,6 +434,7 @@ export function TrainerApp() {
   }
 
   function resetForLog(id: string) {
+    buckingRun.current += 1;
     setSelectedLogId(id);
     setCuts([]);
     setResultMode(null);
@@ -453,14 +456,12 @@ export function TrainerApp() {
     if (!gradingExercise || !gradingSelection) return;
     setGradingSubmitted(true);
     if (!gradingScoreEnabled) return;
-    setGradingAnswers((current) => [
-      ...current.filter((answer) => answer.exerciseId !== gradingExercise.id),
-      {
-        exerciseId: gradingExercise.id,
-        selected: gradingSelection,
-        correct: gradingExercise.segment.product
-      }
-    ]);
+    const answer = {
+      exerciseId: gradingExerciseKey(selectedSpecies, gradingExercise.id),
+      selected: gradingSelection,
+      correct: gradingExercise.segment.product
+    };
+    setGradingAnswers((current) => upsertLatest(current, answer, item => item.exerciseId));
   }
 
   function resetGradingScore() {
@@ -490,18 +491,16 @@ export function TrainerApp() {
     if (cuts.length === 0) return;
     const optimalValue = attempt.optimized?.totalValue ?? 0;
     const recoveryPercent = optimalValue > 0 ? (attempt.user.totalValue / optimalValue) * 100 : 0;
-    setBuckingScores((current) => [
-      ...current,
-      {
-        id: crypto.randomUUID(),
-        stemTitle: log.title,
-        logSet,
-        species: selectedSpecies,
-        userValue: attempt.user.totalValue,
-        optimalValue,
-        recoveryPercent
-      }
-    ]);
+    const score = {
+      id: buckingRunKey(buckingRun.current, logSet, selectedSpecies, log.id),
+      stemTitle: log.title,
+      logSet,
+      species: selectedSpecies,
+      userValue: attempt.user.totalValue,
+      optimalValue,
+      recoveryPercent
+    };
+    setBuckingScores((current) => upsertLatest(current, score, item => item.id));
     setResultMode(mode);
   }
 
@@ -757,7 +756,7 @@ export function TrainerApp() {
                   <p className="eyebrow">Instruction points</p>
                   {submitted ? (
                     <>
-                      <p className="objective">{log.teachingObjective}</p>
+                      <p className="objective">{instructionObjective(log.teachingObjective)}</p>
                       {log.instructionalPointTags && log.instructionalPointTags.length > 0 && (
                         <div className="instructionTags">
                           {log.instructionalPointTags.map((tag) => (
@@ -1154,6 +1153,25 @@ export function TrainerApp() {
   );
 }
 
+function NonnegativeInput({ value, onChange, step, max, nullable = false }: {
+  value: number | ""; onChange: (value: string) => void; step: string; max?: string; nullable?: boolean;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+  useEffect(() => { if (!focused) setDraft(String(value)); }, [value, focused]);
+  return <input type="number" min="0" max={max} step={step} placeholder={nullable ? "none" : undefined}
+    value={focused ? draft : String(value)}
+    onFocus={() => { setDraft(String(value)); setFocused(true); }}
+    onKeyDown={(event) => { if (event.key === "-") event.preventDefault(); }}
+    onChange={(event) => {
+      const clean = numericDraft(event.target.value);
+      setDraft(clean);
+      onChange(clean === "" && !nullable ? "0" : clean);
+    }}
+    onBlur={() => setFocused(false)}
+  />;
+}
+
 function PriceEditor({
   prices,
   species,
@@ -1171,14 +1189,7 @@ function PriceEditor({
       {PRODUCT_CLASSES.map((product) => (
         <label key={product}>
           {productLabels[product]}
-          <input
-            type="number"
-            min="0"
-            step="25"
-            value={prices[product]}
-            onChange={(event) => onChange(product, event.target.value)}
-            onBlur={(event) => { if (!Number.isFinite(Number(event.target.value)) || Number(event.target.value) < 0) onChange(product, "0"); }}
-          />
+          <NonnegativeInput step="25" value={prices[product]} onChange={(value) => onChange(product, value)} />
         </label>
       ))}
     </div>
@@ -1497,61 +1508,37 @@ function StandardsEditor({
               </label>
               <label>
                 min SED
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={standard.minSmallEndDiameterIn}
-                  onChange={(event) => onChange(product, "minSmallEndDiameterIn", event.target.value)}
-                />
+                <NonnegativeInput step="1" value={standard.minSmallEndDiameterIn} onChange={(value) => onChange(product, "minSmallEndDiameterIn", value)} />
               </label>
               <label>
                 lengths
                 <input
                   value={standard.allowedNominalLengthsFt.join(", ")}
+                  onKeyDown={(event) => { if (event.key === "-") event.preventDefault(); }}
                   onChange={(event) => onChange(product, "allowedNominalLengthsFt", event.target.value)}
                 />
               </label>
               {usesSawlogGrading && gradingBasis === "clear_faces" && (
                 <label>
                   clear faces
-                  <input
-                    type="number"
-                    min="0"
-                    max="4"
-                    step="1"
-                    value={standard.minClearFaces}
-                    onChange={(event) => onChange(product, "minClearFaces", event.target.value)}
-                  />
+                  <NonnegativeInput step="1" max="4" value={standard.minClearFaces} onChange={(value) => onChange(product, "minClearFaces", value)} />
                 </label>
               )}
               {usesSawlogGrading && gradingBasis === "clear_cuttings" && (
                 <>
                   <label>
                     min cutting ft
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={standard.minClearCuttingLengthFt}
-                      onChange={(event) => onChange(product, "minClearCuttingLengthFt", event.target.value)}
-                    />
+                    <NonnegativeInput step="1" value={standard.minClearCuttingLengthFt} onChange={(value) => onChange(product, "minClearCuttingLengthFt", value)} />
                   </label>
                   <label>
                     max cuttings
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={standard.maxClearCuttings ?? ""}
-                      placeholder="none"
-                      onChange={(event) => onChange(product, "maxClearCuttings", event.target.value)}
-                    />
+                    <NonnegativeInput step="1" nullable value={standard.maxClearCuttings ?? ""} onChange={(value) => onChange(product, "maxClearCuttings", value)} />
                   </label>
                   <label>
                     clear portion
                     <input
                       value={formatProportionInput(standard.minClearCuttingProportion)}
+                      onKeyDown={(event) => { if (event.key === "-") event.preventDefault(); }}
                       onChange={(event) => onChange(product, "minClearCuttingProportion", event.target.value)}
                     />
                   </label>
@@ -1559,26 +1546,11 @@ function StandardsEditor({
               )}
               <label>
                 max heart %
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={standard.maxHeartwoodPercent ?? ""}
-                  placeholder="none"
-                  onChange={(event) => onChange(product, "maxHeartwoodPercent", event.target.value)}
-                />
+                <NonnegativeInput step="1" max="100" nullable value={standard.maxHeartwoodPercent ?? ""} onChange={(value) => onChange(product, "maxHeartwoodPercent", value)} />
               </label>
               <label>
                 max sweep
-                <input
-                  type="number"
-                  min="0"
-                  step="0.5"
-                  value={standard.maxSweepIn ?? ""}
-                  placeholder="none"
-                  onChange={(event) => onChange(product, "maxSweepIn", event.target.value)}
-                />
+                <NonnegativeInput step="0.5" nullable value={standard.maxSweepIn ?? ""} onChange={(value) => onChange(product, "maxSweepIn", value)} />
               </label>
               {usesSawlogGrading && (
                 <label className="checkRow standardCheck">
@@ -2826,7 +2798,7 @@ function parseProportion(value: string) {
   const trimmed = value.trim();
   if (trimmed.endsWith("%")) {
     const percent = Number(trimmed.slice(0, -1));
-    return Number.isFinite(percent) ? percent / 100 : 0;
+    return nonnegativeNumber(percent) / 100;
   }
   if (trimmed.includes("/")) {
     const [top, bottom] = trimmed.split("/").map((item) => Number(item.trim()));
@@ -2834,7 +2806,7 @@ function parseProportion(value: string) {
   }
   const numeric = Number(trimmed);
   if (!Number.isFinite(numeric)) return 0;
-  return numeric > 1 ? numeric / 100 : numeric;
+  return numeric > 1 ? numeric / 100 : nonnegativeNumber(numeric);
 }
 
 function formatProportionInput(value: number) {
@@ -2872,7 +2844,7 @@ function cloneSpeciesStandards(standardsBySpecies: SpeciesGradeStandards): Speci
 function mergeStandards(parsed: Partial<GradeStandards>, species: Species): GradeStandards {
   const defaults = NORTHERN_HARDWOODS_MARKET.standardsBySpecies[species];
   const merged = PRODUCT_CLASSES.reduce((next, product) => {
-    next[product] = { ...defaults[product], ...parsed[product], product };
+    next[product] = sanitizeGradeStandard({ ...defaults[product], ...parsed[product], product });
     return next;
   }, {} as GradeStandards);
   const basis = merged.number_1_sawlog.sawlogGradingBasis === "clear_cuttings" ? "clear_cuttings" : "clear_faces";
@@ -2974,21 +2946,10 @@ function mergeSavedCustomMarket(parsed: unknown): SavedCustomMarket | null {
   };
 }
 
-function nonnegativePrice(value: unknown): number {
-  const price = Number(value);
-  return Number.isFinite(price) ? Math.max(0, price) : 0;
-}
-
-function formatEligibilityNote(note: string, labels: ProductLabels) {
-  return note.replace(/^([a-z_]+):/, (match, key: string) =>
-    PRODUCT_CLASSES.includes(key as ProductClass) ? `${labels[key as ProductClass]}:` : match
-  );
-}
-
 function mergePriceTable(parsed: Partial<PriceTable>, species: Species): PriceTable {
   const defaults = NORTHERN_HARDWOODS_MARKET.pricesBySpecies[species];
   return PRODUCT_CLASSES.reduce((next, product) => {
-    next[product] = nonnegativePrice(parsed[product] ?? defaults[product]);
+    next[product] = nonnegativeNumber(parsed[product] ?? defaults[product]);
     return next;
   }, {} as PriceTable);
 }

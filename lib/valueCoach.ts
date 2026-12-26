@@ -7,6 +7,7 @@ export interface CoachPoint {
   cause: CoachCause;
   heading: string;
   message: string;
+  comparison?: { userValue: number; optimalValue: number; userCount: number; optimalCount: number };
 }
 export interface ValueCoach {
   kind: "optimal" | "near" | "gap" | "better" | "zero" | "unavailable";
@@ -20,11 +21,22 @@ const EPSILON = 0.00001;
 const money = (n: number) => "$" + n.toFixed(2);
 const ft = (n: number) => Number(n.toFixed(2)).toString() + " ft";
 const inches = (n: number) => n.toFixed(1) + '"';
+/** Choose sufficient precision to distinguish unequal SEDs from the cutoff. */
+export function comparisonDiameters(...values: number[]): string[] {
+  for (let precision = 1; precision <= 8; precision++) {
+    const displayed = values.map(v => v.toFixed(precision));
+    if (!values.some((v,i) => values.some((other,j) => v !== other && displayed[i] === displayed[j]))) {
+      return displayed.map(v=>v+'"');
+    }
+  }
+  return values.map(v=>String(v)+'"');
+}
 const span = (s: SegmentScore) => `${Number(s.startFt.toFixed(2))}–${ft(s.endFt)}`;
 const width = (s: SegmentScore) => Math.max(0, s.endFt - s.startFt);
 const overlap = (a: SegmentScore, b: SegmentScore) => Math.max(0, Math.min(a.endFt,b.endFt) - Math.max(a.startFt,b.startFt));
 const plural = (n: number) => n === 1 ? "log" : "logs";
 
+interface OverlapGroup { user: SegmentScore[]; optimal: SegmentScore[]; userValue: number; optimalValue: number; gap: number; }
 interface Candidate {
   optimal: SegmentScore;
   user: SegmentScore[];
@@ -32,6 +44,7 @@ interface Candidate {
   // price, or causal attribution model. Never display it as a dollar leak.
   rank: number;
   uncredited: number;
+  group: OverlapGroup;
 }
 
 /** Physical interval union, so overlapping paid intervals never double count footage. */
@@ -47,11 +60,55 @@ function paidCoverage(optimal: SegmentScore, user: SegmentScore[]): number {
   return covered;
 }
 
-function describe(optimal: SegmentScore, user: SegmentScore, labels: Labels) {
+/** Connected components of complete scored intervals. A long log crossing two
+ * shorter ones belongs with BOTH; transitively include all overlapping logs.
+ * Group totals are exact full-log sums, not prorated footage values. */
+export function overlapGroups(user: SegmentScore[], optimal: SegmentScore[]): OverlapGroup[] {
+  const visitedOptimal = new Set<number>(), visitedUser = new Set<number>();
+  const groups: OverlapGroup[] = [];
+  for (let start=0; start<optimal.length; start++) {
+    if (visitedOptimal.has(start)) continue;
+    const oi=[start], ui:number[]=[];
+    visitedOptimal.add(start);
+    let oCursor=0,uCursor=0;
+    while(oCursor<oi.length || uCursor<ui.length) {
+      while(oCursor<oi.length) {
+        const o=optimal[oi[oCursor++]];
+        user.forEach((u,i) => { if (!visitedUser.has(i) && overlap(o,u)>EPSILON) {visitedUser.add(i);ui.push(i);} });
+      }
+      while(uCursor<ui.length) {
+        const u=user[ui[uCursor++]];
+        optimal.forEach((o,i) => { if (!visitedOptimal.has(i) && overlap(o,u)>EPSILON) {visitedOptimal.add(i);oi.push(i);} });
+      }
+    }
+    const us=ui.map(i=>user[i]).sort((a,b)=>a.startFt-b.startFt), os=oi.map(i=>optimal[i]).sort((a,b)=>a.startFt-b.startFt);
+    const userValue=Math.round(us.reduce((sum,u)=>sum+u.value,0)*100)/100;
+    const optimalValue=Math.round(os.reduce((sum,o)=>sum+o.value,0)*100)/100;
+    groups.push({user:us,optimal:os,userValue,optimalValue,gap:Math.round((optimalValue-userValue)*100)/100});
+  }
+  // A user-only component cannot yield a positive optimizer advantage, so is not
+  // a coaching target. It remains included in the whole-stem comparison.
+  return groups;
+}
+
+function describe(optimal: SegmentScore, user: SegmentScore, labels: Labels, includeValues: boolean) {
   return {
-    before: `your ${ft(user.nominalLengthFt)} ${labels[user.product]} (${span(user)}; ${money(user.value)})`,
-    after: `the optimizer’s ${ft(optimal.nominalLengthFt)} ${labels[optimal.product]} (${span(optimal)}; ${money(optimal.value)})`
+    before: `your ${ft(user.nominalLengthFt)} ${labels[user.product]} (${span(user)}${includeValues ? "; "+money(user.value) : ""})`,
+    after: `the optimizer’s ${ft(optimal.nominalLengthFt)} ${labels[optimal.product]} (${span(optimal)}${includeValues ? "; "+money(optimal.value) : ""})`
   };
+}
+
+function groupPoint(candidate: Candidate, standards: GradeStandards, labels: Labels): CoachPoint {
+  const point = pointFor(candidate, standards, labels);
+  const group = candidate.group;
+  const comparison = {userValue:group.userValue,optimalValue:group.optimalValue,userCount:group.user.length,optimalCount:group.optimal.length};
+  if (group.user.length > 1 || group.optimal.length > 1) {
+    const seq=[...group.user,...group.optimal], start=Math.min(...seq.map(s=>s.startFt)), end=Math.max(...seq.map(s=>s.endFt));
+    const u = `your ${group.user.length} ${plural(group.user.length)} total ${money(group.userValue)}`;
+    const o = `the optimizer’s ${group.optimal.length} ${plural(group.optimal.length)} total ${money(group.optimalValue)}`;
+    point.message = `Across the overlapping log zone ${Number(start.toFixed(2))}–${ft(end)}, ${u}; ${o}. ${point.message}`;
+  }
+  return {...point,comparison};
 }
 
 function pointFor(candidate: Candidate, standards: GradeStandards, labels: Labels): CoachPoint {
@@ -64,7 +121,7 @@ function pointFor(candidate: Candidate, standards: GradeStandards, labels: Label
     message: `At ${span(o)}, ${ft(candidate.uncredited)} of the optimizer’s ${ft(o.nominalLengthFt)} ${labels[o.product]} did not overlap a paying log in your pattern; the optimizer’s entire log is worth ${money(o.value)}.`
   });
   if (!u || candidate.uncredited >= width(o) - EPSILON) return unused();
-  const { before, after } = describe(o,u,labels);
+  const { before, after } = describe(o,u,labels,candidate.group.user.length === 1 && candidate.group.optimal.length === 1);
   const rule = standards[o.product];
   const gradeChange = o.product !== u.product && o.pricePerMbf > u.pricePerMbf;
   // Eligibility reasons are from the active engine and active standards; do
@@ -103,8 +160,9 @@ function pointFor(candidate: Candidate, standards: GradeStandards, labels: Label
       message:`Compare ${before} with ${after}: sweep falls from ${inches(u.sweepIn)} to ${inches(o.sweepIn)} (sweep deduction ${userSweep}% to ${optimalSweep}%)${detail}.` };
   }
   if (gradeChange && /Small end diameter is below/i.test(reason) && u.smallEndDiameterIn < rule.minSmallEndDiameterIn && o.smallEndDiameterIn >= rule.minSmallEndDiameterIn) {
+    const [userDiameter, threshold, optimalDiameter] = comparisonDiameters(u.smallEndDiameterIn,rule.minSmallEndDiameterIn,o.smallEndDiameterIn);
     return { cause:"diameter", heading:"Protect small-end diameter",
-      message:`Compare ${before} with ${after}: your ${inches(u.smallEndDiameterIn)} small end is below the ${inches(rule.minSmallEndDiameterIn)} ${labels[o.product]} minimum; the optimizer’s is ${inches(o.smallEndDiameterIn)}.` };
+      message:`Compare ${before} with ${after}: your ${userDiameter} small end is below the ${threshold} ${labels[o.product]} minimum; the optimizer’s is ${optimalDiameter}.` };
   }
   if (gradeChange && /not an allowed nominal length/i.test(reason) && !rule.allowedNominalLengthsFt.includes(u.nominalLengthFt) && rule.allowedNominalLengthsFt.includes(o.nominalLengthFt)) {
     return { cause:"length", heading:"Meet the grade’s length requirement",
@@ -118,7 +176,7 @@ function pointFor(candidate: Candidate, standards: GradeStandards, labels: Label
   }
   if (candidate.user.length > 1) {
     return { cause:"mix", heading:"Compare the overlapping log mix",
-      message:`The optimizer’s ${ft(o.nominalLengthFt)} ${labels[o.product]} at ${span(o)} is worth ${money(o.value)}; your ${candidate.user.length} overlapping ${plural(candidate.user.length)} include a ${ft(u.nominalLengthFt)} ${labels[u.product]} worth ${money(u.value)}. Compare the full log values and footage.` };
+      message:`The optimizer’s ${ft(o.nominalLengthFt)} ${labels[o.product]} at ${span(o)} overlaps ${candidate.user.length} of your logs. Compare the full log lengths, grades and net scale in the tables.` };
   }
   return { cause:"mix", heading:"Compare length and net scale",
     message:`Compare ${before} (${u.volumeMbf.toFixed(3)} MBF; ${u.scaleDeductionPercent}% total deduction) with ${after} (${o.volumeMbf.toFixed(3)} MBF; ${o.scaleDeductionPercent}% total deduction).` };
@@ -132,17 +190,23 @@ export function buildValueCoach(user: CutSolution, optimized: CutSolution | unde
   if (optimized.totalValue <= 0) return { kind:"zero", gap, recovery:null, summary:"Neither pattern recovered paying value under the active settings; check the market prices and specifications.", points:[] };
   if (Math.abs(gap) <= 0.01) return { kind:"optimal", gap, recovery, summary:`Optimal bucking — your ${money(user.totalValue)} matches the available comparison value (${money(optimized.totalValue)}) within one cent.`, points:[] };
   const kind = (recovery !== null && recovery >= 97) || gap < 5 ? "near" : "gap";
-  const candidates = optimized.segments.filter(o => o.value > 0 && width(o) > EPSILON).map(o => {
-    const matching = user.segments.filter(u=>overlap(o,u) > EPSILON);
-    const rank = o.value - matching.reduce((sum,u)=>sum + u.value * overlap(o,u)/Math.max(width(u),EPSILON),0);
-    return { optimal:o, user:matching, rank, uncredited: Math.max(0, width(o)-paidCoverage(o,matching)) };
-  }).sort((a,b)=>b.rank-a.rank || a.optimal.startFt-b.optimal.startFt);
-  const first = candidates[0];
-  const points: CoachPoint[] = first ? [pointFor(first,standards,labels)] : [];
+  const groups = overlapGroups(user.segments,optimized.segments)
+    .filter(g=>g.gap > 0.01)
+    .sort((a,b)=>b.gap-a.gap || a.optimal[0].startFt-b.optimal[0].startFt);
+  function candidateFor(group: OverlapGroup): Candidate | undefined {
+    const candidates = group.optimal.filter(o=>o.value > 0 && width(o)>EPSILON).map(o=>{
+      const matching=group.user.filter(u=>overlap(o,u)>EPSILON);
+      const rank=o.value-matching.reduce((sum,u)=>sum+u.value*overlap(o,u)/Math.max(width(u),EPSILON),0);
+      return {optimal:o,user:matching,rank,uncredited:Math.max(0,width(o)-paidCoverage(o,matching)),group};
+    }).sort((a,b)=>b.rank-a.rank || a.optimal.startFt-b.optimal.startFt);
+    return candidates[0];
+  }
+  const first = groups[0] ? candidateFor(groups[0]) : undefined;
+  const points: CoachPoint[] = first ? [groupPoint(first,standards,labels)] : [];
   if (kind === "gap" && first) {
-    const firstUser = new Set(first.user.map(u=>u.id));
-    const second = candidates.slice(1).find(c => c.rank >= Math.max(15, gap*0.25) && c.user.every(u=>!firstUser.has(u.id)));
-    if (second) points.push(pointFor(second,standards,labels));
+    const secondGroup=groups.slice(1).find(g=>g.gap>=Math.max(15,gap*0.25));
+    const second=secondGroup ? candidateFor(secondGroup) : undefined;
+    if(second) points.push(groupPoint(second,standards,labels));
   }
   return {
     kind, gap, recovery,
